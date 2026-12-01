@@ -12,6 +12,7 @@ public class ChessBoardUI {
     private static final String DARK_SQUARE = SET_BG_COLOR_DARK_GREY;
     private static final String WHITE_PIECE = SET_TEXT_COLOR_RED;
     private static final String BLACK_PIECE = SET_TEXT_COLOR_BLUE;
+    private static final String EM_SPACE = "\u2003";
 
     public static String drawWhitePerspective(ChessBoard board) {
         return draw(board, true);
@@ -51,15 +52,21 @@ public class ChessBoardUI {
         StringBuilder letters = new StringBuilder("   ");
         if (whitePerspective) {
             for (char file = 'a'; file <= 'h'; file++) {
-                letters.append(" ").append(file).append(" ");
+                letters.append(headerCell(file));
             }
         } else {
             for (char file = 'h'; file >= 'a'; file--) {
-                letters.append(" ").append(file).append(" ");
+                letters.append(headerCell(file));
             }
         }
         letters.append("\n");
         return letters.toString();
+    }
+
+    // A board square is " " + em-space-wide glyph + " ", which is wider than three
+    // regular characters. Padding with an em space keeps each letter over its column.
+    private static String headerCell(char file) {
+        return " " + file + EM_SPACE;
     }
 
     private static String square(ChessBoard board, int row, int col) {
