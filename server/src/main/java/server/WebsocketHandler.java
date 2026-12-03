@@ -60,8 +60,9 @@ public class WebsocketHandler {
         switch (command.getCommandType()) {
             case CONNECT -> connect(session, command);
             case MAKE_MOVE -> makeMove(session, serializer.fromJson(messageJson, MakeMoveCommand.class));
-            case LEAVE, RESIGN -> {
-                // Implemented in later steps
+            case LEAVE -> leave(session, command);
+            case RESIGN -> {
+                // Implemented in a later step
             }
         }
     }
@@ -122,6 +123,28 @@ public class WebsocketHandler {
             }
         } catch (InvalidMoveException ex) {
             send(session, new ErrorMessage("Error: invalid move"));
+        } catch (Exception ex) {
+            send(session, new ErrorMessage(errorText(ex)));
+        }
+    }
+
+    private void leave(WsContext session, UserGameCommand command) {
+        try {
+            AuthData auth = requireAuth(command.getAuthToken());
+            GameData game = requireGame(command.getGameID());
+
+            ChessGame.TeamColor color = playerColor(auth.username(), game);
+            if (color == ChessGame.TeamColor.WHITE) {
+                gameDAO.updateGame(new GameData(
+                        game.gameID(), null, game.blackUsername(), game.gameName(), game.game()));
+            } else if (color == ChessGame.TeamColor.BLACK) {
+                gameDAO.updateGame(new GameData(
+                        game.gameID(), game.whiteUsername(), null, game.gameName(), game.game()));
+            }
+
+            broadcastExcept(game.gameID(), session,
+                    new NotificationMessage(auth.username() + " left the game"));
+            connections.remove(session);
         } catch (Exception ex) {
             send(session, new ErrorMessage(errorText(ex)));
         }
