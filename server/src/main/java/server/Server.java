@@ -45,6 +45,7 @@ public class Server {
         LogoutHandler logoutHandler = new LogoutHandler(userService);
         GameService gameService = new GameService(authDAO, gameDAO);
         GameHandler gameHandler = new GameHandler(gameService);
+        WebsocketHandler websocketHandler = new WebsocketHandler();
 
         javalin.delete("/db", clearHandler::clear);
         javalin.post("/user", registerHandler::register);
@@ -53,6 +54,7 @@ public class Server {
         javalin.get("/game", gameHandler::listGames);
         javalin.post("/game", gameHandler::createGame);
         javalin.put("/game", gameHandler::joinGame);
+        websocketHandler.register(javalin);
         javalin.exception(Exception.class, (exception, context) -> HttpResponses.fail(context, exception));
     }
 
