@@ -61,9 +61,7 @@ public class WebsocketHandler {
             case CONNECT -> connect(session, command);
             case MAKE_MOVE -> makeMove(session, serializer.fromJson(messageJson, MakeMoveCommand.class));
             case LEAVE -> leave(session, command);
-            case RESIGN -> {
-                // Implemented in a later step
-            }
+            case RESIGN -> resign(session, command);
         }
     }
 
@@ -145,6 +143,29 @@ public class WebsocketHandler {
             broadcastExcept(game.gameID(), session,
                     new NotificationMessage(auth.username() + " left the game"));
             connections.remove(session);
+        } catch (Exception ex) {
+            send(session, new ErrorMessage(errorText(ex)));
+        }
+    }
+
+    private void resign(WsContext session, UserGameCommand command) {
+        try {
+            AuthData auth = requireAuth(command.getAuthToken());
+            GameData game = requireGame(command.getGameID());
+
+            if (playerColor(auth.username(), game) == null) {
+                throw new IllegalArgumentException("Error: observers cannot resign");
+            }
+
+            ChessGame chessGame = game.game();
+            if (chessGame.isGameOver()) {
+                throw new IllegalArgumentException("Error: game is over");
+            }
+
+            chessGame.setGameOver(true);
+            gameDAO.updateGame(new GameData(
+                    game.gameID(), game.whiteUsername(), game.blackUsername(), game.gameName(), chessGame));
+            broadcast(game.gameID(), new NotificationMessage(auth.username() + " resigned"));
         } catch (Exception ex) {
             send(session, new ErrorMessage(errorText(ex)));
         }
