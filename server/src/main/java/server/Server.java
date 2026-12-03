@@ -45,7 +45,7 @@ public class Server {
         LogoutHandler logoutHandler = new LogoutHandler(userService);
         GameService gameService = new GameService(authDAO, gameDAO);
         GameHandler gameHandler = new GameHandler(gameService);
-        WebsocketHandler websocketHandler = new WebsocketHandler();
+        WebsocketHandler websocketHandler = new WebsocketHandler(authDAO, gameDAO);
 
         javalin.delete("/db", clearHandler::clear);
         javalin.post("/user", registerHandler::register);
