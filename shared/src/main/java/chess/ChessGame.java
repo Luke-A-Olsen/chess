@@ -20,11 +20,21 @@ public class ChessGame {
     private boolean whiteKingsideRookMoved;
     private boolean blackQueensideRookMoved;
     private boolean blackKingsideRookMoved;
+    private boolean gameOver;
 
     public ChessGame() {
         board = new ChessBoard();
         board.resetBoard();
         teamTurn = TeamColor.WHITE;
+        gameOver = false;
+    }
+
+    public boolean isGameOver() {
+        return gameOver;
+    }
+
+    public void setGameOver(boolean gameOver) {
+        this.gameOver = gameOver;
     }
 
     /**
@@ -413,12 +423,14 @@ public class ChessGame {
                 && whiteQueensideRookMoved == chessGame.whiteQueensideRookMoved
                 && whiteKingsideRookMoved == chessGame.whiteKingsideRookMoved
                 && blackQueensideRookMoved == chessGame.blackQueensideRookMoved
-                && blackKingsideRookMoved == chessGame.blackKingsideRookMoved;
+                && blackKingsideRookMoved == chessGame.blackKingsideRookMoved
+                && gameOver == chessGame.gameOver;
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(teamTurn, board, enPassantTarget, whiteKingMoved, blackKingMoved,
-                whiteQueensideRookMoved, whiteKingsideRookMoved, blackQueensideRookMoved, blackKingsideRookMoved);
+                whiteQueensideRookMoved, whiteKingsideRookMoved, blackQueensideRookMoved, blackKingsideRookMoved,
+                gameOver);
     }
 }
