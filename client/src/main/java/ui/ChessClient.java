@@ -126,10 +126,48 @@ public class ChessClient implements ServerMessageObserver {
 
     private String evalGameplay(String command, String[] params) {
         return switch (command) {
-            case "help" -> "Gameplay commands will be added next. The board updates automatically.";
+            case "help" -> gameplayHelp();
+            case "redraw" -> redrawBoard();
+            case "leave" -> leaveGame();
             case "quit", "exit" -> "quit";
             default -> "Unknown command. Type 'help' for options.";
         };
+    }
+
+    private String redrawBoard() {
+        if (currentGame == null) {
+            return "No game loaded yet.";
+        }
+        return drawCurrentBoard();
+    }
+
+    private String leaveGame() {
+        try {
+            if (websocket != null && currentGameID != null) {
+                websocket.send(new UserGameCommand(UserGameCommand.CommandType.LEAVE, authToken, currentGameID));
+            }
+        } catch (Exception ignored) {
+            // Still return to post-login even if the leave message fails.
+        }
+        exitGameplay();
+        return "Left the game.";
+    }
+
+    private void exitGameplay() {
+        closeWebsocket();
+        currentGameID = null;
+        playerColor = null;
+        currentGame = null;
+        state = State.POSTLOGIN;
+    }
+
+    private String gameplayHelp() {
+        return """
+                Available commands:
+                  help       - show this help text
+                  redraw     - redraw the chess board
+                  leave      - leave the game and return to the post-login menu
+                """;
     }
 
     private String login(String[] params) throws ResponseException {
