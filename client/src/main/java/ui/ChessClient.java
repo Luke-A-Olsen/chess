@@ -1,6 +1,9 @@
 package ui;
 
 import chess.ChessGame;
+import chess.ChessMove;
+import chess.ChessPiece;
+import chess.ChessPosition;
 import client.GameListEntry;
 import client.ListGamesResult;
 import client.ResponseException;
@@ -8,6 +11,7 @@ import client.ServerFacade;
 import client.ServerMessageObserver;
 import client.WebsocketCommunicator;
 import model.AuthData;
+import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessage;
 import websocket.messages.LoadGameMessage;
@@ -129,6 +133,7 @@ public class ChessClient implements ServerMessageObserver {
             case "help" -> gameplayHelp();
             case "redraw" -> redrawBoard();
             case "leave" -> leaveGame();
+            case "move" -> makeMove(params);
             case "quit", "exit" -> "quit";
             default -> "Unknown command. Type 'help' for options.";
         };
@@ -153,6 +158,61 @@ public class ChessClient implements ServerMessageObserver {
         return "Left the game.";
     }
 
+    private String makeMove(String[] params) {
+        if (playerColor == null) {
+            return "Observers cannot make moves.";
+        }
+        if (params.length < 2 || params.length > 3) {
+            return "Expected: move <FROM> <TO> [PROMOTION]";
+        }
+        if (websocket == null || currentGameID == null) {
+            return "Not connected to a game.";
+        }
+
+        ChessPosition start = parsePosition(params[0]);
+        ChessPosition end = parsePosition(params[1]);
+        if (start == null || end == null) {
+            return "Squares must look like e2 or e4.";
+        }
+
+        ChessPiece.PieceType promotion = null;
+        if (params.length == 3) {
+            promotion = parsePromotion(params[2]);
+            if (promotion == null) {
+                return "Promotion must be QUEEN, ROOK, BISHOP, or KNIGHT.";
+            }
+        }
+
+        try {
+            websocket.send(new MakeMoveCommand(authToken, currentGameID, new ChessMove(start, end, promotion)));
+            return "";
+        } catch (Exception ex) {
+            return "Unable to send move. Please try again.";
+        }
+    }
+
+    private ChessPosition parsePosition(String square) {
+        if (square == null || square.length() != 2) {
+            return null;
+        }
+        char file = Character.toLowerCase(square.charAt(0));
+        char rank = square.charAt(1);
+        if (file < 'a' || file > 'h' || rank < '1' || rank > '8') {
+            return null;
+        }
+        return new ChessPosition(rank - '0', file - 'a' + 1);
+    }
+
+    private ChessPiece.PieceType parsePromotion(String value) {
+        return switch (value.toUpperCase()) {
+            case "Q", "QUEEN" -> ChessPiece.PieceType.QUEEN;
+            case "R", "ROOK" -> ChessPiece.PieceType.ROOK;
+            case "B", "BISHOP" -> ChessPiece.PieceType.BISHOP;
+            case "N", "KNIGHT" -> ChessPiece.PieceType.KNIGHT;
+            default -> null;
+        };
+    }
+
     private void exitGameplay() {
         closeWebsocket();
         currentGameID = null;
@@ -164,9 +224,10 @@ public class ChessClient implements ServerMessageObserver {
     private String gameplayHelp() {
         return """
                 Available commands:
-                  help       - show this help text
-                  redraw     - redraw the chess board
-                  leave      - leave the game and return to the post-login menu
+                  help                         - show this help text
+                  redraw                       - redraw the chess board
+                  leave                        - leave the game and return to the post-login menu
+                  move <FROM> <TO> [PROMOTION] - make a move (example: move e2 e4)
                 """;
     }
 
