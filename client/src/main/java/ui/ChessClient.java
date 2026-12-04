@@ -1,29 +1,43 @@
 package ui;
 
-import chess.ChessBoard;
+import chess.ChessGame;
 import client.GameListEntry;
 import client.ListGamesResult;
 import client.ResponseException;
 import client.ServerFacade;
+import client.ServerMessageObserver;
+import client.WebsocketCommunicator;
 import model.AuthData;
+import websocket.commands.UserGameCommand;
+import websocket.messages.ErrorMessage;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
+import websocket.messages.ServerMessage;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-public class ChessClient {
+public class ChessClient implements ServerMessageObserver {
     private enum State {
         PRELOGIN,
-        POSTLOGIN
+        POSTLOGIN,
+        GAMEPLAY
     }
 
+    private final String serverUrl;
     private final ServerFacade server;
     private State state = State.PRELOGIN;
     private String authToken;
     private String username;
     private List<GameListEntry> gameList = new ArrayList<>();
+    private WebsocketCommunicator websocket;
+    private Integer currentGameID;
+    private ChessGame.TeamColor playerColor;
+    private ChessGame currentGame;
 
     public ChessClient(String serverUrl) {
+        this.serverUrl = serverUrl;
         server = new ServerFacade(serverUrl);
     }
 
@@ -42,6 +56,7 @@ public class ChessClient {
             return switch (state) {
                 case PRELOGIN -> evalPrelogin(command, params);
                 case POSTLOGIN -> evalPostlogin(command, params);
+                case GAMEPLAY -> evalGameplay(command, params);
             };
         } catch (ResponseException ex) {
             return friendlyError(ex);
@@ -51,7 +66,35 @@ public class ChessClient {
     }
 
     public String promptLabel() {
-        return state == State.PRELOGIN ? "[LOGGED_OUT]" : "[LOGGED_IN]";
+        return switch (state) {
+            case PRELOGIN -> "[LOGGED_OUT]";
+            case POSTLOGIN -> "[LOGGED_IN]";
+            case GAMEPLAY -> playerColor == null ? "[OBSERVING]" : "[PLAYING]";
+        };
+    }
+
+    @Override
+    public void notify(ServerMessage message) {
+        if (message == null || message.getServerMessageType() == null) {
+            return;
+        }
+
+        String output = switch (message.getServerMessageType()) {
+            case LOAD_GAME -> {
+                Object game = ((LoadGameMessage) message).getGame();
+                if (game instanceof ChessGame chessGame) {
+                    currentGame = chessGame;
+                    yield drawCurrentBoard();
+                }
+                yield "Received a game update.";
+            }
+            case NOTIFICATION -> ((NotificationMessage) message).getMessage();
+            case ERROR -> ((ErrorMessage) message).getErrorMessage();
+        };
+
+        if (output != null && !output.isBlank()) {
+            System.out.print("\n" + output + "\n" + promptLabel() + " >>> ");
+        }
     }
 
     private String evalPrelogin(String command, String[] params) throws ResponseException {
@@ -78,6 +121,14 @@ public class ChessClient {
             case "login", "register" ->
                     "You are already logged in. Type 'logout' first or 'help' for options.";
             default -> "Unknown command. Type 'help' to see available commands.";
+        };
+    }
+
+    private String evalGameplay(String command, String[] params) {
+        return switch (command) {
+            case "help" -> "Gameplay commands will be added next. The board updates automatically.";
+            case "quit", "exit" -> "quit";
+            default -> "Unknown command. Type 'help' for options.";
         };
     }
 
@@ -159,10 +210,10 @@ public class ChessClient {
         }
 
         server.joinGame(authToken, color, game.gameID());
-        String board = color.equals("WHITE")
-                ? ChessBoardUI.drawWhitePerspective(startingBoard())
-                : ChessBoardUI.drawBlackPerspective(startingBoard());
-        return "Joined \"" + game.gameName() + "\" as " + color + ".\n" + board;
+        ChessGame.TeamColor teamColor = color.equals("WHITE")
+                ? ChessGame.TeamColor.WHITE
+                : ChessGame.TeamColor.BLACK;
+        return enterGameplay(game.gameID(), teamColor, "Joined \"" + game.gameName() + "\" as " + color + ".");
     }
 
     private String observeGame(String[] params) {
@@ -180,8 +231,37 @@ public class ChessClient {
             return "Invalid game number. Run 'list' and choose a valid number.";
         }
 
-        return "Observing \"" + game.gameName() + "\".\n"
-                + ChessBoardUI.drawWhitePerspective(startingBoard());
+        return enterGameplay(game.gameID(), null, "Observing \"" + game.gameName() + "\".");
+    }
+
+    private String enterGameplay(int gameID, ChessGame.TeamColor color, String successMessage) {
+        try {
+            closeWebsocket();
+            websocket = new WebsocketCommunicator(serverUrl, this);
+            websocket.send(new UserGameCommand(UserGameCommand.CommandType.CONNECT, authToken, gameID));
+            currentGameID = gameID;
+            playerColor = color;
+            currentGame = null;
+            state = State.GAMEPLAY;
+            return successMessage;
+        } catch (Exception ex) {
+            closeWebsocket();
+            currentGameID = null;
+            playerColor = null;
+            currentGame = null;
+            state = State.POSTLOGIN;
+            return "Unable to connect to the game. Please try again.";
+        }
+    }
+
+    private String drawCurrentBoard() {
+        if (currentGame == null || currentGame.getBoard() == null) {
+            return "";
+        }
+        if (playerColor == ChessGame.TeamColor.BLACK) {
+            return ChessBoardUI.drawBlackPerspective(currentGame.getBoard());
+        }
+        return ChessBoardUI.drawWhitePerspective(currentGame.getBoard());
     }
 
     private void beginSession(AuthData auth) {
@@ -192,16 +272,25 @@ public class ChessClient {
     }
 
     private void clearSession() {
+        closeWebsocket();
         authToken = null;
         username = null;
         gameList = new ArrayList<>();
+        currentGameID = null;
+        playerColor = null;
+        currentGame = null;
         state = State.PRELOGIN;
     }
 
-    private ChessBoard startingBoard() {
-        ChessBoard board = new ChessBoard();
-        board.resetBoard();
-        return board;
+    private void closeWebsocket() {
+        if (websocket != null) {
+            try {
+                websocket.close();
+            } catch (Exception ignored) {
+                // Ignore close failures while cleaning up local state.
+            }
+            websocket = null;
+        }
     }
 
     private GameListEntry gameFromListNumber(int listNumber) {
