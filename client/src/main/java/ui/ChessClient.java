@@ -134,6 +134,7 @@ public class ChessClient implements ServerMessageObserver {
             case "redraw" -> redrawBoard();
             case "leave" -> leaveGame();
             case "move" -> makeMove(params);
+            case "resign" -> resign(params);
             case "quit", "exit" -> "quit";
             default -> "Unknown command. Type 'help' for options.";
         };
@@ -191,6 +192,28 @@ public class ChessClient implements ServerMessageObserver {
         }
     }
 
+    private String resign(String[] params) {
+        if (playerColor == null) {
+            return "Observers cannot resign.";
+        }
+        if (params.length == 0) {
+            return "Are you sure you want to resign? Type 'resign yes' to confirm.";
+        }
+        if (params.length != 1 || !params[0].equalsIgnoreCase("yes")) {
+            return "Resign cancelled. Type 'resign yes' to confirm.";
+        }
+        if (websocket == null || currentGameID == null) {
+            return "Not connected to a game.";
+        }
+
+        try {
+            websocket.send(new UserGameCommand(UserGameCommand.CommandType.RESIGN, authToken, currentGameID));
+            return "You resigned. Type 'leave' when you are ready to exit the game.";
+        } catch (Exception ex) {
+            return "Unable to resign. Please try again.";
+        }
+    }
+
     private ChessPosition parsePosition(String square) {
         if (square == null || square.length() != 2) {
             return null;
@@ -228,6 +251,7 @@ public class ChessClient implements ServerMessageObserver {
                   redraw                       - redraw the chess board
                   leave                        - leave the game and return to the post-login menu
                   move <FROM> <TO> [PROMOTION] - make a move (example: move e2 e4)
+                  resign                       - forfeit the game after confirmation
                 """;
     }
 
