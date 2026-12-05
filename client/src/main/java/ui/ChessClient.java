@@ -20,7 +20,11 @@ import websocket.messages.ServerMessage;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class ChessClient implements ServerMessageObserver {
     private enum State {
@@ -135,6 +139,7 @@ public class ChessClient implements ServerMessageObserver {
             case "leave" -> leaveGame();
             case "move" -> makeMove(params);
             case "resign" -> resign(params);
+            case "highlight" -> highlightMoves(params);
             case "quit", "exit" -> "quit";
             default -> "Unknown command. Type 'help' for options.";
         };
@@ -214,6 +219,32 @@ public class ChessClient implements ServerMessageObserver {
         }
     }
 
+    private String highlightMoves(String[] params) {
+        if (params.length != 1) {
+            return "Expected: highlight <SQUARE>";
+        }
+        if (currentGame == null || currentGame.getBoard() == null) {
+            return "No game loaded yet.";
+        }
+
+        ChessPosition start = parsePosition(params[0]);
+        if (start == null) {
+            return "Square must look like e2.";
+        }
+
+        Collection<ChessMove> moves = currentGame.validMoves(start);
+        if (moves == null) {
+            return "No piece on that square.";
+        }
+
+        Set<ChessPosition> highlights = new HashSet<>();
+        highlights.add(start);
+        for (ChessMove move : moves) {
+            highlights.add(move.getEndPosition());
+        }
+        return drawCurrentBoard(highlights);
+    }
+
     private ChessPosition parsePosition(String square) {
         if (square == null || square.length() != 2) {
             return null;
@@ -252,6 +283,7 @@ public class ChessClient implements ServerMessageObserver {
                   leave                        - leave the game and return to the post-login menu
                   move <FROM> <TO> [PROMOTION] - make a move (example: move e2 e4)
                   resign                       - forfeit the game after confirmation
+                  highlight <SQUARE>           - highlight legal moves for a piece
                 """;
     }
 
@@ -378,13 +410,17 @@ public class ChessClient implements ServerMessageObserver {
     }
 
     private String drawCurrentBoard() {
+        return drawCurrentBoard(Collections.emptySet());
+    }
+
+    private String drawCurrentBoard(Collection<ChessPosition> highlights) {
         if (currentGame == null || currentGame.getBoard() == null) {
             return "";
         }
         if (playerColor == ChessGame.TeamColor.BLACK) {
-            return ChessBoardUI.drawBlackPerspective(currentGame.getBoard());
+            return ChessBoardUI.drawBlackPerspective(currentGame.getBoard(), highlights);
         }
-        return ChessBoardUI.drawWhitePerspective(currentGame.getBoard());
+        return ChessBoardUI.drawWhitePerspective(currentGame.getBoard(), highlights);
     }
 
     private void beginSession(AuthData auth) {
