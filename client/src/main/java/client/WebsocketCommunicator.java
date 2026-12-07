@@ -28,13 +28,13 @@ public class WebsocketCommunicator extends Endpoint {
         this.observer = observer;
         URI uri = toWebsocketUri(serverUrl);
         WebSocketContainer container = ContainerProvider.getWebSocketContainer();
-        container.connectToServer(this, ClientEndpointConfig.Builder.create().build(), uri);
+        session = container.connectToServer(this, ClientEndpointConfig.Builder.create().build(), uri);
+        session.addMessageHandler(String.class, this::onMessage);
     }
 
     @Override
     public void onOpen(Session session, EndpointConfig config) {
         this.session = session;
-        session.addMessageHandler(String.class, this::onMessage);
     }
 
     @Override

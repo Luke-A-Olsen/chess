@@ -35,8 +35,7 @@ public class WebsocketHandler {
 
     public void register(Javalin javalin) {
         javalin.ws("/ws", ws -> {
-            ws.onConnect(ctx -> {
-            });
+            ws.onConnect(ctx -> ctx.enableAutomaticPings());
             ws.onClose(this::onClose);
             ws.onMessage(ctx -> onMessage(ctx, ctx.message()));
         });
@@ -249,13 +248,21 @@ public class WebsocketHandler {
     }
 
     private void send(WsContext session, ServerMessage message) {
-        session.send(serializer.toJson(message));
+        try {
+            session.send(serializer.toJson(message));
+        } catch (Exception ignored) {
+            connections.remove(session);
+        }
     }
 
     private void broadcast(int gameID, ServerMessage message) {
         String json = serializer.toJson(message);
         for (WsContext session : connections.sessionsForGame(gameID)) {
-            session.send(json);
+            try {
+                session.send(json);
+            } catch (Exception ignored) {
+                connections.remove(session);
+            }
         }
     }
 
@@ -263,7 +270,11 @@ public class WebsocketHandler {
         String json = serializer.toJson(message);
         for (WsContext other : connections.sessionsForGame(gameID)) {
             if (!other.equals(exclude)) {
-                other.send(json);
+                try {
+                    other.send(json);
+                } catch (Exception ignored) {
+                    connections.remove(other);
+                }
             }
         }
     }
