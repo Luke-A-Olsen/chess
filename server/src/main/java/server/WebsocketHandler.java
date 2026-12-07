@@ -42,10 +42,6 @@ public class WebsocketHandler {
         });
     }
 
-    public ConnectionManager connections() {
-        return connections;
-    }
-
     private void onClose(WsContext session) {
         connections.remove(session);
     }
