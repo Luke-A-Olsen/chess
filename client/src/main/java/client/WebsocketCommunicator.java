@@ -62,7 +62,11 @@ public class WebsocketCommunicator extends Endpoint {
     }
 
     private void onMessage(String messageJson) {
-        observer.notify(parseServerMessage(messageJson));
+        try {
+            observer.notify(parseServerMessage(messageJson));
+        } catch (Exception ex) {
+            observer.notify(new ErrorMessage("Error: failed to read server message"));
+        }
     }
 
     private ServerMessage parseServerMessage(String messageJson) {

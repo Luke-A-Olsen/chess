@@ -193,7 +193,7 @@ public class ChessClient implements ServerMessageObserver {
             websocket.send(new MakeMoveCommand(authToken, currentGameID, new ChessMove(start, end, promotion)));
             return "";
         } catch (Exception ex) {
-            return "Unable to send move. Please try again.";
+            return "Unable to send move (" + ex.getMessage() + "). Try leaving and rejoining the game.";
         }
     }
 
