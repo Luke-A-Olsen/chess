@@ -42,7 +42,11 @@ public class WebsocketHandler {
     }
 
     private void onClose(WsContext session) {
+        Integer gameID = connections.gameID(session);
         connections.remove(session);
+        if (gameID != null) {
+            maybeDeleteFinishedGame(gameID);
+        }
     }
 
     private void onMessage(WsContext session, String messageJson) {
@@ -138,8 +142,22 @@ public class WebsocketHandler {
             broadcastExcept(game.gameID(), session,
                     new NotificationMessage(auth.username() + " left the game"));
             connections.remove(session);
+            maybeDeleteFinishedGame(game.gameID());
         } catch (Exception ex) {
             send(session, new ErrorMessage(errorText(ex)));
+        }
+    }
+
+    private void maybeDeleteFinishedGame(int gameID) {
+        if (!connections.sessionsForGame(gameID).isEmpty()) {
+            return;
+        }
+        try {
+            GameData game = gameDAO.getGame(gameID);
+            if (game != null && game.game() != null && game.game().isGameOver()) {
+                gameDAO.deleteGame(gameID);
+            }
+        } catch (DataAccessException ignored) {
         }
     }
 

@@ -112,4 +112,16 @@ public class SqlGameDAOTest
                 gameDAO.updateGame(new GameData(Integer.MAX_VALUE, null, null, "missing", new ChessGame())));
         assertEquals("Error: bad request", exception.getMessage());
     }
+
+    @Test
+    @DisplayName("Delete Game Removes the Game")
+    void deleteGameRemovesGame() throws DataAccessException
+    {
+        int gameID = gameDAO.createGame(new GameData(0, null, null, "finished", new ChessGame()));
+
+        gameDAO.deleteGame(gameID);
+
+        assertNull(gameDAO.getGame(gameID));
+        assertTrue(gameDAO.listGames().isEmpty());
+    }
 }

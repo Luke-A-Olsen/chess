@@ -53,4 +53,10 @@ public class MemoryGameDAO implements GameDAO
         }
         games.put(game.gameID(), game);
     }
+
+    @Override
+    public void deleteGame(int gameID)
+    {
+        games.remove(gameID);
+    }
 }

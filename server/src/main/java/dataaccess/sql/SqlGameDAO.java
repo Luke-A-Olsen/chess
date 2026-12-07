@@ -140,6 +140,22 @@ public class SqlGameDAO implements GameDAO
         }
     }
 
+    @Override
+    public void deleteGame(int gameID) throws DataAccessException
+    {
+        String statement = "DELETE FROM games WHERE gameID = ?";
+        try (var conn = DatabaseManager.getConnection();
+             var preparedStatement = conn.prepareStatement(statement))
+        {
+            preparedStatement.setInt(1, gameID);
+            preparedStatement.executeUpdate();
+        }
+        catch (SQLException ex)
+        {
+            throw new DataAccessException("failed to delete game", ex);
+        }
+    }
+
     private static GameData readGame(ResultSet resultSet) throws SQLException
     {
         ChessGame game = SERIALIZER.fromJson(resultSet.getString("game"), ChessGame.class);
